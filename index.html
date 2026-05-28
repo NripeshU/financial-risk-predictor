@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Financial Risk Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: white;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .container {
+      background: rgba(255,255,255,0.05);
+      padding: 30px;
+      border-radius: 12px;
+      width: 450px;
+      margin: auto;
+    }
+
+    input {
+      width: 90%;
+      padding: 10px;
+      margin: 6px;
+      border-radius: 6px;
+      border: none;
+    }
+
+    button {
+      padding: 12px 20px;
+      background: #3b82f6;
+      border: none;
+      color: white;
+      margin-top: 10px;
+      cursor: pointer;
+    }
+
+    #output { font-size: 22px; margin-top: 15px; }
+    #score { font-size: 26px; margin-top: 10px; }
+    #explanation { margin-top: 10px; font-size: 14px; }
+  </style>
+</head>
+
+<body>
+
+  <h1>AI Financial Risk Dashboard</h1>
+
+  <div class="container">
+    <input id="income" placeholder="Income"><br>
+    <input id="spending" placeholder="Spending"><br>
+    <input id="savings" placeholder="Savings"><br>
+    <input id="debt" placeholder="Debt"><br>
+    <input id="credit" placeholder="Credit Utilization (0-1)"><br>
+    <input id="investments" placeholder="Investments"><br>
+
+    <button onclick="predict()">Analyze</button>
+
+    <div id="output"></div>
+    <div id="score"></div>
+    <div id="explanation"></div>
+    <div id="probabilities"></div>
+    <div id="advice"></div>
+
+    <canvas id="riskChart"></canvas>
+    <canvas id="probChart"></canvas>
+  </div>
+
+  <script>
+    let riskChart, probChart;
+
+    async function predict() {
+      const res = await fetch('http://127.0.0.1:5000/predict', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          income: Number(income.value),
+          spending: Number(spending.value),
+          savings: Number(savings.value),
+          debt: Number(debt.value),
+          credit_util: Number(credit.value),
+          investments: Number(investments.value)
+        })
+      });
+
+      const data = await res.json();
+
+      output.innerText = "Risk: " + data.risk.toUpperCase();
+      score.innerText = "Score: " + data.score + "/100";
+      explanation.innerText = data.explanation;
+
+      probabilities.innerText =
+        "High: " + (data.probabilities.high * 100).toFixed(1) + "% | " +
+        "Medium: " + (data.probabilities.medium * 100).toFixed(1) + "% | " +
+        "Low: " + (data.probabilities.low * 100).toFixed(1) + "%";
+
+      advice.innerHTML =
+        "<br><b>Recommendations:</b><br>" +
+        data.advice.map(a => "• " + a).join("<br>");
+
+      const ctx1 = document.getElementById('riskChart').getContext('2d');
+      const ctx2 = document.getElementById('probChart').getContext('2d');
+
+      if (riskChart) riskChart.destroy();
+      if (probChart) probChart.destroy();
+
+      // Risk breakdown chart
+      riskChart = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['Debt','Credit','Savings'],
+          datasets: [{
+            data: [
+              data.breakdown.debt_risk,
+              data.breakdown.credit_risk,
+              data.breakdown.savings_risk
+            ],
+            backgroundColor: ['#ef4444','#facc15','#22c55e']
+          }]
+        }
+      });
+
+      // Probability pie chart
+      probChart = new Chart(ctx2, {
+        type: 'pie',
+        data: {
+          labels: ['High','Medium','Low'],
+          datasets: [{
+            data: [
+              data.probabilities.high * 100,
+              data.probabilities.medium * 100,
+              data.probabilities.low * 100
+            ],
+            backgroundColor: ['#ef4444','#facc15','#22c55e']
+          }]
+        }
+      });
+    }
+  </script>
+
+</body>
+</html>
